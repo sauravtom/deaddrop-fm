@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DeadDrop FM — Your Personal Podcast, Built on Fly.io Sprites</title>
+  <meta name="description" content="Sign in with WorkOS, pick the topics you care about, connect zero-key Sprites connectors, and instantly get a live YouTube playlist and RSS podcast feed.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d6334a'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23ffffff' stroke-width='2' opacity='0.7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark"><span class="brand-dot"></span>DeadDrop FM</span>
+        <span class="brand-sub" id="station-sub">PERSONAL PODCAST · SPRITES 2.0</span>
+      </div>
+
+      <nav class="tabs hidden" id="studio-tabs" role="tablist" aria-label="Studio views">
+        <button id="tab-onair" class="tab-btn active" role="tab" aria-selected="true" data-view="onair">On Air</button>
+        <button id="tab-beats" class="tab-btn" role="tab" aria-selected="false" data-view="beats">Beats &amp; Schedule</button>
+        <button id="tab-brain" class="tab-btn" role="tab" aria-selected="false" data-view="brain">Memory &amp; Proof</button>
+      </nav>
+
+      <div class="top-actions">
+        <span id="zero-key-pill" class="zero-key-indicator">0 keys in env</span>
+        <span id="user-chip" class="user-chip hidden"></span>
+        <button id="btn-open-onboarding" class="btn btn-ghost btn-sm hidden" type="button">Setup</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm hidden" type="button">Sign out</button>
+        <button id="btn-produce" class="btn btn-primary btn-sm hidden" type="button">Generate Next Episode</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =================================================================
+       GUIDED ONBOARDING FLOW (WorkOS -> Apple News Topics -> Connectors -> Launch!)
+       ================================================================= -->
+  <section id="onboarding-root" class="onb-shell">
+    <div class="onb-stepper" aria-label="Setup steps">
+      <span class="step-dot active" id="step-ind-1"><span class="step-num">1</span>Account</span>
+      <span class="step-dot" id="step-ind-2"><span class="step-num">2</span>Topics</span>
+      <span class="step-dot" id="step-ind-3"><span class="step-num">3</span>Connectors</span>
+      <span class="step-dot" id="step-ind-4"><span class="step-num">4</span>Your Podcast</span>
+    </div>
+
+    <!-- STEP 1: Welcome + Sample Audio + WorkOS Account -->
+    <div id="onb-step-1" class="view-panel">
+      <div class="onb-hero-grid">
+        <div>
+          <div class="news-kicker">Personal Podcast Agent · Zero API Keys on Disk</div>
+          <h1 class="display-title">Your morning podcast, made only for you.</h1>
+          <p class="hero-lead">
+            Pick the stories, GitHub repos, and ideas you care about. DeadDrop FM wakes up on a Fly.io Sprite to produce a two-host episode—delivered to your YouTube playlist and any podcast app via RSS.
+          </p>
+
+          <div class="sample-card" aria-label="Sample podcast episode player">
+            <img id="sample-cover" class="sample-art" src="/assets/cover_base.jpg" alt="Sample DeadDrop FM cover">
+            <div class="sample-body">
+              <div class="sample-label">Listen to Sample Episode</div>
+              <div id="sample-title" class="sample-title">Maya &amp; Devon · DeadDrop FM Preview</div>
+              <div class="sample-controls">
+                <button id="sample-play-btn" class="sample-play" type="button" aria-label="Play sample podcast">▶</button>
+                <div class="scrub-col">
+                  <input id="sample-scrub" class="scrub-range" type="range" min="0" max="100" value="0" step="0.1" aria-label="Sample audio position">
+                  <div class="time-row">
+                    <span id="sample-cur">00:00</span>
+                    <span id="sample-dur">00:27</span>
+                  </div>
+                </div>
+              </div>
+              <audio id="sample-audio-el" preload="metadata"></audio>
+            </div>
+          </div>
+          <p class="tiny muted" style="margin-top:10px;">
+            Hosted on Fly.io Sprites with connectors for WorkOS, GitHub, Box, Pinecone, Deepgram &amp; YouTube.
+          </p>
+        </div>
+
+        <div class="auth-card">
+          <div class="workos-badge" id="workos-mode-badge">WorkOS AuthKit · Ready</div>
+          <h2>Create your station</h2>
+          <p class="muted tiny" style="margin:0 0 18px;">
+            Sign in with WorkOS to claim your private RSS feed token and YouTube playlist.
+          </p>
+          <form id="workos-form">
+            <div class="form-row">
+              <label for="onb-name">Your name</label>
+              <input id="onb-name" type="text" required placeholder="e.g., Rohan" autocomplete="name">
+            </div>
+            <div class="form-row">
+              <label for="onb-email">Email address</label>
+              <input id="onb-email" type="email" required placeholder="you@domain.com" autocomplete="email">
+            </div>
+            <button id="btn-workos-submit" type="submit" class="btn btn-primary btn-lg full-width" style="margin-top:6px;">
+              Continue with WorkOS →
+            </button>
+          </form>
+          <p class="tiny muted" style="margin:14px 0 0;text-align:center;" id="workos-note">
+            Demo mode creates an instant local session mirroring WorkOS AuthKit when no live WorkOS connector is attached.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: Apple News-style Topic Picker -->
+    <div id="onb-step-2" class="view-panel hidden">
+      <div class="topic-header">
+        <div class="news-kicker">Step 2 of 3 · Personalize</div>
+        <h2>Choose what you follow.</h2>
+        <p class="muted">Tap any channels to build your daily show—just like Apple News. You can add custom topics, RSS URLs, or GitHub repos below.</p>
+      </div>
+
+      <div id="topic-grid" class="topic-grid"></div>
+
+      <div class="custom-topic-bar">
+        <label for="custom-topic-input">Add a custom topic, RSS feed URL, or GitHub repo (<code>owner/repo</code>)</label>
+        <div class="copy-row">
+          <input id="custom-topic-input" type="text" placeholder="e.g., superfly/sprites-docs  or  https://hnrss.org/frontpage  or  local-first apps">
+          <button id="btn-add-custom" class="btn btn-secondary btn-sm" type="button">Add</button>
+        </div>
+        <div id="custom-chips" class="chip-row"></div>
+      </div>
+
+      <div class="onb-nav onb-nav-wide">
+        <button id="btn-back-1" class="btn btn-ghost" type="button">← Back</button>
+        <span class="mono tiny muted" id="topic-count-label">0 selected</span>
+        <button id="btn-to-step-3" class="btn btn-ink btn-lg" type="button">Next: Connect Services →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Zero-Key Sprites Connectors -->
+    <div id="onb-step-3" class="view-panel hidden">
+      <div class="topic-header">
+        <div class="news-kicker">Step 3 of 3 · Zero-Key Gateways</div>
+        <h2>Connect your sources.</h2>
+        <p class="muted">Toggle which Sprites connectors power your podcast. API keys stay inside Fly.io's control plane—never inside this VM.</p>
+      </div>
+
+      <div class="conn-onb-card">
+        <div id="onb-connectors-list"></div>
+        <div class="form-grid" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);">
+          <div>
+            <label for="onb-show-name">Podcast Name</label>
+            <input id="onb-show-name" type="text" value="DeadDrop FM" placeholder="e.g., Rohan's Morning Brief">
+          </div>
+          <div>
+            <label for="onb-length">Episode Length</label>
+            <select id="onb-length">
+              <option value="3">3 minutes (Quick hit)</option>
+              <option value="4" selected>4 minutes (Standard)</option>
+              <option value="7">7 minutes (Deep dive)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="onb-nav">
+        <button id="btn-back-2" class="btn btn-ghost" type="button">← Back</button>
+        <button id="btn-create-podcast" class="btn btn-primary btn-lg" type="button">Create My Podcast →</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: Generating -> Live YouTube Playlist + RSS Reveal -->
+    <div id="onb-step-4" class="view-panel hidden">
+      <div class="launch-card">
+        <div id="launch-progress">
+          <div class="news-kicker">Producing Episode 1…</div>
+          <h2 class="display-title" style="font-size:34px;">Warming up Maya &amp; Devon.</h2>
+          <p class="muted" style="margin-bottom:18px;">Holding a Sprites keep-awake lease while we pull your Beats, write the script, master the audio, and render your waveform video.</p>
+          <div id="onb-run-console" class="run-console"></div>
+        </div>
+
+        <div id="launch-done" class="hidden">
+          <div class="news-kicker status-good">Episode 1 is Live</div>
+          <h2 class="display-title" style="font-size:38px;">Your personal podcast is ready.</h2>
+          <p class="muted">Play Episode 1 right here, subscribe in any podcast app via RSS, or open your YouTube playlist.</p>
+
+          <div class="output-grid">
+            <div class="output-box">
+              <h3 id="reveal-pl-label">YouTube Playlist URL</h3>
+              <p class="tiny muted" style="margin:0;">Every new episode renders as a 1280×720 waveform video and appends automatically.</p>
+              <div class="url-copy-bar">
+                <input id="reveal-pl-url" type="text" readonly class="mono">
+                <button id="btn-copy-reveal-pl" class="btn btn-secondary btn-sm" type="button">Copy</button>
+              </div>
+              <a id="reveal-pl-open" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener" style="margin-top:10px;">Open Playlist ↗</a>
+            </div>
+
+            <div class="output-box">
+              <h3>Podcast RSS Feed URL</h3>
+              <p class="tiny muted" style="margin:0;">Paste into Apple Podcasts, Pocket Casts, Overcast, or Spotify for Creators.</p>
+              <div class="url-copy-bar">
+                <input id="reveal-rss-url" type="text" readonly class="mono">
+                <button id="btn-copy-reveal-rss" class="btn btn-secondary btn-sm" type="button">Copy</button>
+              </div>
+              <p class="tiny muted" style="margin:10px 0 0;">Show notes include 1-tap feedback links to steer Episode 2.</p>
+            </div>
+          </div>
+
+          <video id="reveal-video" class="video-preview" controls preload="metadata"></video>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:22px;flex-wrap:wrap;gap:12px;">
+            <span class="mono tiny status-good">✓ Archived to Box · Embedded in Pinecone · 0 keys on disk</span>
+            <button id="btn-enter-studio" class="btn btn-ink btn-lg" type="button">Open Full Studio →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       MAIN STUDIO APP (On Air, Beats & Schedule, Memory & Proof)
+       ================================================================= -->
+  <main id="studio-root" class="shell hidden">
+    <!-- VIEW 1: ON AIR -->
+    <section id="view-onair" class="view-panel" role="tabpanel">
+      <div class="onair-grid">
+        <aside class="studio-deck">
+          <div class="cover-frame">
+            <img id="episode-cover" src="/assets/cover_base.jpg" alt="DeadDrop FM episode cover artwork">
+          </div>
+
+          <div class="vu-wrap">
+            <canvas id="vu-canvas" width="350" height="36" aria-label="Audio VU meter"></canvas>
+          </div>
+
+          <audio id="audio-el" preload="metadata" crossorigin="anonymous"></audio>
+
+          <div class="player-controls">
+            <button id="btn-play" class="play-btn" type="button" aria-label="Play or pause episode">▶</button>
+            <div class="scrub-col">
+              <input id="scrub-range" class="scrub-range" type="range" min="0" max="100" value="0" step="0.1" aria-label="Playback position">
+              <div class="time-row">
+                <span id="time-cur">00:00</span>
+                <span id="time-dur">00:00</span>
+              </div>
+            </div>
+            <button id="btn-speed" class="btn btn-ghost btn-sm mono" type="button" title="Playback speed">1x</button>
+          </div>
+
+          <div class="deck-links">
+            <button id="btn-copy-rss" class="btn btn-secondary btn-sm" type="button">Copy RSS</button>
+            <a id="link-open-playlist" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener">Playlist ↗</a>
+            <a id="link-download-mp3" class="btn btn-ghost btn-sm" href="#" download>MP3</a>
+            <a id="link-download-mp4" class="btn btn-ghost btn-sm" href="#" download>MP4</a>
+          </div>
+
+          <div class="interrupt-dock">
+            <div class="interrupt-header">
+              <span class="interrupt-title">Interrupt Host (Line 1)</span>
+              <button id="btn-mic-interrupt" class="btn btn-secondary btn-sm" type="button">Tap Mic</button>
+            </div>
+            <form id="interrupt-form" class="interrupt-input-row">
+              <input id="interrupt-text" type="text" placeholder="Ask Maya &amp; Devon mid-episode..." aria-label="Question for the hosts">
+              <button id="btn-ask-interrupt" class="btn btn-primary btn-sm" type="submit">Ask</button>
+            </form>
+            <div id="interrupt-reply" class="interrupt-reply hidden">
+              <div class="q-line" id="interrupt-q-line"></div>
+              <div id="interrupt-a-text"></div>
+              <audio id="interrupt-audio" class="hidden"></audio>
+            </div>
+          </div>
+        </aside>
+
+        <div>
+          <div id="episode-picker" class="episode-picker" aria-label="Episodes"></div>
+          <h1 id="ep-title" class="ep-heading">Loading studio…</h1>
+          <div id="ep-meta" class="ep-meta"></div>
+          <div id="adapt-banner" class="adapt-banner hidden"></div>
+
+          <p class="section-label">Chapters &amp; Synced Transcript — vote to steer tomorrow's episode</p>
+          <div id="segment-list" class="segment-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: BEATS & SCHEDULE -->
+    <section id="view-beats" class="view-panel hidden" role="tabpanel">
+      <div class="two-col">
+        <div>
+          <div class="panel">
+            <h2>Active Beats</h2>
+            <p class="muted tiny">Sources polled by your Sprite whenever the daily Automation wakes it up.</p>
+            <div id="beats-list"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Add a Beat</h2>
+            <form id="add-beat-form">
+              <div class="form-grid">
+                <div>
+                  <label for="beat-kind">Source Type</label>
+                  <select id="beat-kind">
+                    <option value="github_repo">GitHub Repos</option>
+                    <option value="github_starred">GitHub Starred</option>
+                    <option value="rss">RSS / Atom Feed</option>
+                    <option value="topic_query">Topic Keywords Boost</option>
+                    <option value="box_inbox">Box Reading List</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="beat-name">Beat Name</label>
+                  <input id="beat-name" type="text" required placeholder="e.g., Systems Blogs">
+                </div>
+              </div>
+              <div class="form-row" style="margin-top:12px;">
+                <label id="beat-value-label" for="beat-value">Repos (comma-separated owner/repo)</label>
+                <input id="beat-value" type="text" required placeholder="superfly/sprites-docs, sqlite/sqlite">
+              </div>
+              <div class="form-grid">
+                <div>
+                  <label for="beat-priority">Priority Weight</label>
+                  <input id="beat-priority" type="number" step="0.05" min="0.2" max="2.5" value="1.1">
+                </div>
+                <div style="display:flex;align-items:end;">
+                  <button type="submit" class="btn btn-primary full-width">Add Beat</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <h2>Show &amp; Wake Schedule</h2>
+            <p class="muted tiny">Stored on the Sprite's persistent ext4 disk; woken by Sprites 2.0 Automations.</p>
+            <form id="settings-form" style="margin-top:12px;">
+              <div class="form-row">
+                <label for="set-show-name">Show Name</label>
+                <input id="set-show-name" type="text">
+              </div>
+              <div class="form-grid">
+                <div>
+                  <label for="set-minutes">Target Length (min)</label>
+                  <input id="set-minutes" type="number" min="2" max="15">
+                </div>
+                <div>
+                  <label for="set-cron">Cron (UTC)</label>
+                  <input id="set-cron" type="text" class="mono" placeholder="0 1 * * *">
+                </div>
+              </div>
+              <div class="form-row" style="margin-top:12px;">
+                <label for="set-tone">Host Chemistry</label>
+                <input id="set-tone" type="text">
+              </div>
+              <div class="form-grid">
+                <div>
+                  <label for="set-host-a">Host A</label>
+                  <input id="set-host-a" type="text">
+                </div>
+                <div>
+                  <label for="set-host-b">Host B</label>
+                  <input id="set-host-b" type="text">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-secondary full-width" style="margin-top:14px;">Save Station Settings</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2>Recent Production Log</h2>
+            <div id="recent-logs" class="run-console"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: MEMORY & PROOF -->
+    <section id="view-brain" class="view-panel hidden" role="tabpanel">
+      <div class="two-col">
+        <div>
+          <div class="panel">
+            <h2>Zero-Secrets Connector Audit</h2>
+            <p class="muted tiny">All credentials live in Fly.io's control plane and never enter this Sprite.</p>
+            <div class="secret-audit-box">
+              <div>
+                <div class="mono tiny status-good">RAW API KEYS IN PROCESS ENV</div>
+                <div class="tiny muted" id="runtime-mode-line">Checking runtime…</div>
+              </div>
+              <div class="secret-count" id="secret-count">0</div>
+            </div>
+            <div id="connectors-list"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Distribution: Any App, Spotify &amp; YouTube</h2>
+            <label for="rss-url-input">Private Podcast 2.0 RSS Feed</label>
+            <div class="copy-row">
+              <input id="rss-url-input" type="text" readonly class="mono">
+              <button id="btn-copy-rss-2" class="btn btn-secondary btn-sm" type="button">Copy</button>
+            </div>
+            <label for="playlist-url-input" style="margin-top:12px;">Video / YouTube Playlist URL</label>
+            <div class="copy-row">
+              <input id="playlist-url-input" type="text" readonly class="mono">
+              <a id="btn-open-pl-2" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener">Open ↗</a>
+            </div>
+            <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <button id="btn-publish-yt" class="btn btn-primary btn-sm" type="button">Publish Current MP4 to YouTube</button>
+              <span id="yt-status" class="mono tiny muted"></span>
+            </div>
+            <video id="mp4-preview" class="video-preview" controls preload="none"></video>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <h2>Topic Taste Profile</h2>
+            <p class="muted tiny">Derived from RSS show-note votes, voice notes, and Interrupt Host questions (synced to Pinecone).</p>
+            <div id="weights-list"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Multi-Day Storylines</h2>
+            <div id="storylines-list"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Listener Feedback Queue</h2>
+            <div id="feedback-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="run-drawer" class="drawer hidden" role="status" aria-live="polite">
+    <div class="drawer-head">
+      <strong class="mono tiny" id="drawer-title">PRODUCING EPISODE…</strong>
+      <button id="btn-close-drawer" class="btn btn-ghost btn-sm" type="button">Hide</button>
+    </div>
+    <div id="drawer-console" class="run-console"></div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="alert"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

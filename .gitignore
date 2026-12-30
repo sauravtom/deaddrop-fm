@@ -1,0 +1,24 @@
+# Runtime & generated media (never commit personal episodes/DB/tokens)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.mp3
+*.mp4
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Env / local secrets
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
