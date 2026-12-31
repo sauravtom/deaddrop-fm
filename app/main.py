@@ -445,6 +445,14 @@ def _beats_from_onboarding(selected_topics: list[str], custom_inputs: list[str])
                         "priority": 1.25,
                     }
                 )
+                beats.append(
+                    {
+                        "kind": "google_news",
+                        "name": f"Google News: {item[:24]}",
+                        "config": {"query": item, "limit": 4, "profile": "tech-news"},
+                        "priority": 1.15,
+                    }
+                )
 
     if not beats:
         beats.append(
@@ -717,7 +725,20 @@ def api_list_beats() -> list[dict[str, Any]]:
 
 @app.post("/api/beats")
 def api_save_beat(payload: BeatPayload) -> dict[str, Any]:
-    if payload.kind not in ("github_starred", "github_repo", "rss", "topic_query", "box_inbox"):
+    allowed = (
+        "github_starred",
+        "github_repo",
+        "rss",
+        "topic_query",
+        "box_inbox",
+        "hackernews",
+        "bluesky",
+        "mastodon",
+        "google_news",
+        "gdelt",
+        "reddit",
+    )
+    if payload.kind not in allowed:
         raise HTTPException(status_code=400, detail="Unsupported beat kind.")
     return db.upsert_beat(payload.model_dump())
 

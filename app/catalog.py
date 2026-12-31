@@ -15,7 +15,8 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "accent": "#fff0f2",
         "tags": ["agents", "llm", "ai"],
         "beats": [
-            {"kind": "rss", "name": "HN AI Frontpage", "config": {"url": "https://hnrss.org/newest?q=agent+OR+LLM&points=50"}, "priority": 1.2},
+            {"kind": "hackernews", "name": "HN AI + Top Comments", "config": {"limit": 5, "top_comments": 3, "min_score": 40, "profile": "tech-news"}, "priority": 1.25},
+            {"kind": "bluesky", "name": "Bluesky AI Builders", "config": {"handles": ["simonwillison.net", "bsky.app"], "keywords": ["AI agents"], "limit": 4, "profile": "ai-creator"}, "priority": 1.15},
             {"kind": "topic_query", "name": "AI & Agents", "config": {"keywords": ["agent", "llm", "sandbox", "mcp"]}, "priority": 1.2},
         ],
     },
@@ -27,7 +28,8 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "accent": "#eef6fa",
         "tags": ["fly-sprites", "firecracker", "infra"],
         "beats": [
-            {"kind": "github_repo", "name": "Fly.io & Firecracker", "config": {"repos": ["superfly/sprites-docs", "firecracker-microvm/firecracker"]}, "priority": 1.3},
+            {"kind": "github_repo", "name": "Fly.io & Firecracker", "config": {"repos": ["superfly/sprites-docs", "firecracker-microvm/firecracker"], "profile": "tech-blog"}, "priority": 1.3},
+            {"kind": "google_news", "name": "Google News: MicroVMs", "config": {"query": "Fly.io OR Firecracker microVM", "limit": 3, "profile": "tech-news"}, "priority": 1.05},
         ],
     },
     {
@@ -38,7 +40,7 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "accent": "#f2f4f6",
         "tags": ["github", "open-source"],
         "beats": [
-            {"kind": "github_starred", "name": "GitHub Starred Releases", "config": {"limit": 8}, "priority": 1.15},
+            {"kind": "github_starred", "name": "GitHub Starred Releases", "config": {"limit": 8, "profile": "tech-blog"}, "priority": 1.15},
         ],
     },
     {
@@ -50,6 +52,7 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "tags": ["sqlite", "wal", "database"],
         "beats": [
             {"kind": "topic_query", "name": "SQLite & Local-First", "config": {"keywords": ["sqlite", "wal", "postgres", "litestream", "pinecone"]}, "priority": 1.2},
+            {"kind": "mastodon", "name": "Mastodon #sqlite", "config": {"instance": "mastodon.social", "hashtag": "sqlite", "limit": 3, "profile": "tech-blog"}, "priority": 1.0},
         ],
     },
     {
@@ -60,7 +63,7 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "accent": "#faf0ed",
         "tags": ["security", "oauth", "auth"],
         "beats": [
-            {"kind": "rss", "name": "Security & Auth Feed", "config": {"url": "https://hnrss.org/newest?q=security+OR+oauth+OR+cve&points=40"}, "priority": 1.1},
+            {"kind": "gdelt", "name": "GDELT Cybersecurity Radar", "config": {"query": "cybersecurity vulnerability oauth", "limit": 4, "profile": "tech-news"}, "priority": 1.1},
         ],
     },
     {
@@ -72,6 +75,7 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "tags": ["voice-ai", "audio"],
         "beats": [
             {"kind": "topic_query", "name": "Voice & Audio AI", "config": {"keywords": ["deepgram", "voice", "audio", "speech", "podcast"]}, "priority": 1.15},
+            {"kind": "reddit", "name": "r/LocalLLaMA Voice Threads", "config": {"subreddit": "LocalLLaMA", "limit": 3, "top_comments": 2, "profile": "tech-blog"}, "priority": 1.0},
         ],
     },
     {
@@ -82,7 +86,7 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "accent": "#f8f2ec",
         "tags": ["rust", "systems"],
         "beats": [
-            {"kind": "rss", "name": "Systems Engineering", "config": {"url": "https://hnrss.org/newest?q=rust+OR+kernel+OR+linux&points=50"}, "priority": 1.05},
+            {"kind": "mastodon", "name": "Mastodon #rustlang", "config": {"instance": "mastodon.social", "hashtag": "rustlang", "limit": 4, "profile": "tech-blog"}, "priority": 1.05},
         ],
     },
     {

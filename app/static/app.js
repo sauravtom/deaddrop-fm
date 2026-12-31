@@ -909,6 +909,12 @@
       const lbl = $('beat-value-label');
       const inp = $('beat-value');
       if (k === 'rss') { lbl.textContent = 'RSS / Atom Feed URL'; inp.placeholder = 'https://hnrss.org/frontpage?count=12'; }
+      else if (k === 'hackernews') { lbl.textContent = 'Min Score (top comments included)'; inp.placeholder = '40'; }
+      else if (k === 'bluesky') { lbl.textContent = 'Handles or keywords (use @handle or keyword)'; inp.placeholder = '@simonwillison.net, AI agents'; }
+      else if (k === 'mastodon') { lbl.textContent = 'Hashtag (on mastodon.social)'; inp.placeholder = 'rustlang'; }
+      else if (k === 'google_news') { lbl.textContent = 'Search Query'; inp.placeholder = 'Fly.io OR Firecracker microVM'; }
+      else if (k === 'gdelt') { lbl.textContent = 'Global News Query'; inp.placeholder = 'cybersecurity vulnerability'; }
+      else if (k === 'reddit') { lbl.textContent = 'Subreddit (without r/)'; inp.placeholder = 'LocalLLaMA'; }
       else if (k === 'topic_query') { lbl.textContent = 'Keywords (comma-separated)'; inp.placeholder = 'sqlite, firecracker, local-first'; }
       else if (k === 'box_inbox') { lbl.textContent = 'Box Folder Path'; inp.placeholder = '/DeadDrop/Inbox'; }
       else if (k === 'github_starred') { lbl.textContent = 'Max Starred Repos'; inp.placeholder = '8'; }
@@ -923,6 +929,19 @@
       const priority = parseFloat($('beat-priority').value) || 1.0;
       let config = {};
       if (kind === 'rss') config = { url: raw };
+      else if (kind === 'hackernews') config = { min_score: parseInt(raw, 10) || 40, limit: 5, top_comments: 3 };
+      else if (kind === 'bluesky') {
+        const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+        config = {
+          handles: parts.filter((p) => p.startsWith('@') || (p.includes('.') && !p.includes(' '))),
+          keywords: parts.filter((p) => !p.startsWith('@') && !(p.includes('.') && !p.includes(' '))),
+          limit: 5,
+        };
+      }
+      else if (kind === 'mastodon') config = { instance: 'mastodon.social', hashtag: raw.replace(/^#/, ''), limit: 5 };
+      else if (kind === 'google_news') config = { query: raw, limit: 5 };
+      else if (kind === 'gdelt') config = { query: raw, limit: 4 };
+      else if (kind === 'reddit') config = { subreddit: raw.replace(/^r\//, ''), limit: 4, top_comments: 2 };
       else if (kind === 'topic_query') config = { keywords: raw.split(',').map((s) => s.trim()).filter(Boolean) };
       else if (kind === 'box_inbox') config = { folder_name: raw || '/DeadDrop/Inbox' };
       else if (kind === 'github_starred') config = { limit: parseInt(raw, 10) || 8 };

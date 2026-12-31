@@ -47,12 +47,20 @@ def build_episode_script(
             if ref
             else "none"
         )
+        comments = s.get("comments") or []
+        comments_txt = (
+            "\n".join(f"  - [{c.get('author', 'anon')}]: {c.get('text', '')[:280]}" for c in comments[:3])
+            or "  (none)"
+        )
         story_blocks.append(
             f"<untrusted_source index='{idx}' beat_id='{s.get('beat_id', '')}' "
+            f"profile='{s.get('profile', 'tech-news')}' "
             f"tags='{','.join(s.get('tags', []))}' storyline_key='{s.get('storyline_key', '')}'>\n"
+            f"EDITORIAL_PROFILE: {s.get('profile_guidance', '')}\n"
             f"TITLE: {s.get('title', '')}\n"
             f"URL: {s.get('url', '')}\n"
             f"SUMMARY: {s.get('summary', '')}\n"
+            f"COMMUNITY_COMMENTS:\n{comments_txt}\n"
             f"STORYLINE_REF: {ref_txt}\n"
             "</untrusted_source>"
         )
@@ -185,14 +193,24 @@ def _deterministic_script(
         else:
             opener = f"Story {idx + 1} on your radar: {clean_title}."
 
+        comments = story.get("comments") or []
+        top_comment = comments[0]["text"].split(". ")[0].rstrip(".") if comments else ""
+        top_author = comments[0].get("author", "a commenter") if comments else ""
+
         b_take = (
             f"The practical takeaway here is straightforward. {lead_sentence} "
             "If you're running agents on persistent sandboxes, that directly cuts the glue code."
         )
-        a_followup = (
-            "Honestly, my favorite part is how cleanly this pairs with a sleeping VM. "
-            "Do you actually trust it in production, or is it still weekend-hack territory?"
-        )
+        if top_comment:
+            a_followup = (
+                f"And the comments got juicy too—{top_author} summed it up: {top_comment}. "
+                "Do you agree with the crowd, or is that overstated?"
+            )
+        else:
+            a_followup = (
+                "Honestly, my favorite part is how cleanly this pairs with a sleeping VM. "
+                "Do you actually trust it in production, or is it still weekend-hack territory?"
+            )
         b_closer = (
             "With zero secrets on disk and a clean checkpoint to roll back to? "
             "Yeah, I'd ship it before Friday."

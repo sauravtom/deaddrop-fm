@@ -22,7 +22,10 @@ CREATE TABLE IF NOT EXISTS settings (
 
 CREATE TABLE IF NOT EXISTS beats (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK(kind IN ('github_starred','github_repo','rss','topic_query','box_inbox')),
+  kind TEXT NOT NULL CHECK(kind IN (
+    'github_starred','github_repo','rss','topic_query','box_inbox',
+    'hackernews','bluesky','mastodon','google_news','gdelt','reddit'
+  )),
   name TEXT NOT NULL,
   config_json TEXT NOT NULL,
   priority REAL DEFAULT 1.0,
@@ -211,6 +214,32 @@ def get_conn() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with get_conn() as conn:
         conn.executescript(SCHEMA)
+        row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='beats'"
+        ).fetchone()
+        if row and row[0] and "hackernews" not in row[0]:
+            conn.executescript(
+                """
+                PRAGMA foreign_keys=OFF;
+                CREATE TABLE beats_new (
+                  id TEXT PRIMARY KEY,
+                  kind TEXT NOT NULL CHECK(kind IN (
+                    'github_starred','github_repo','rss','topic_query','box_inbox',
+                    'hackernews','bluesky','mastodon','google_news','gdelt','reddit'
+                  )),
+                  name TEXT NOT NULL,
+                  config_json TEXT NOT NULL,
+                  priority REAL DEFAULT 1.0,
+                  enabled INTEGER DEFAULT 1,
+                  last_polled_at TEXT,
+                  last_status TEXT
+                );
+                INSERT INTO beats_new SELECT * FROM beats;
+                DROP TABLE beats;
+                ALTER TABLE beats_new RENAME TO beats;
+                PRAGMA foreign_keys=ON;
+                """
+            )
         for key, value in DEFAULT_SETTINGS.items():
             conn.execute(
                 "INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)",

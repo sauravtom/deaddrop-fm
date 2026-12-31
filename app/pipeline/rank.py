@@ -89,21 +89,8 @@ def select_stories(
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
 
-    # Pick top stories while encouraging beat diversity
-    selected: list[dict[str, Any]] = []
-    beat_counts: dict[str, int] = {}
-    for score, item in scored:
-        if len(selected) >= max_stories:
-            break
-        if score < -0.25 and len(selected) >= 2:
-            continue
-        bid = item.get("beat_id") or item.get("source") or "misc"
-        if beat_counts.get(bid, 0) >= 2 and len(scored) > max_stories:
-            continue
-        beat_counts[bid] = beat_counts.get(bid, 0) + 1
-        selected.append(item)
+    # Apply Horizon-inspired editorial profiles & balanced digest quotas
+    from app.pipeline.profiles import apply_balanced_quotas
 
-    if not selected and scored:
-        selected = [scored[0][1]]
-
+    selected = apply_balanced_quotas(scored, max_stories=max_stories, per_source_cap=2)
     return selected, pending_fb

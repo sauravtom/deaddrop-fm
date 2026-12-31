@@ -271,6 +271,48 @@ class TestDeadDropFM(unittest.TestCase):
         self.assertIn("VIDEO PLAYLIST", p_body.decode("utf-8"))
         self.assertIn("Rohan Daily", p_body.decode("utf-8"))
 
+    def test_horizon_sources_and_balanced_quotas(self) -> None:
+        from app.pipeline import horizon_sources, profiles, scriptwriter
+
+        # Retry-After delta-seconds parsing
+        self.assertEqual(horizon_sources._parse_retry_after("15"), 15.0)
+        self.assertIsNone(horizon_sources._parse_retry_after(None))
+
+        # All 6 Horizon-inspired mock fetchers return rich structured items
+        hn = horizon_sources.fetch_hn_with_comments(mock_mode=True)
+        self.assertGreaterEqual(len(hn), 1)
+        self.assertGreaterEqual(len(hn[0].get("comments", [])), 1)
+        self.assertEqual(len(horizon_sources.fetch_bluesky(mock_mode=True)), 1)
+        self.assertEqual(len(horizon_sources.fetch_mastodon(mock_mode=True)), 1)
+        self.assertEqual(len(horizon_sources.fetch_google_news_rss("Fly.io", mock_mode=True)), 1)
+        self.assertEqual(len(horizon_sources.fetch_gdelt("AI", mock_mode=True)), 1)
+        self.assertGreaterEqual(len(horizon_sources.fetch_reddit("LocalLLaMA", mock_mode=True)), 1)
+
+        # Balanced digest quotas cap a noisy single source so diverse beats get airtime
+        noisy = [
+            (2.0 - i * 0.05, {"title": f"HN {i}", "source": "hackernews", "profile": "tech-news", "tags": []})
+            for i in range(4)
+        ] + [
+            (1.1, {"title": "Bsky Note", "source": "bluesky", "profile": "ai-creator", "tags": []}),
+            (1.0, {"title": "SQLite Bench", "source": "github_release", "profile": "tech-blog", "tags": ["sqlite"]}),
+        ]
+        picked = profiles.apply_balanced_quotas(noisy, max_stories=4, per_source_cap=2)
+        hn_count = sum(1 for p in picked if p["source"] == "hackernews")
+        self.assertLessEqual(hn_count, 2)
+        self.assertEqual(len(picked), 4)
+
+        # Scriptwriter weaves HN community comment into Maya/Devon banter
+        script = scriptwriter._deterministic_script(
+            stories=[hn[0]],
+            pending_feedback=[],
+            settings=db.get_settings(),
+            adaptation_note="",
+        )
+        all_lines = " ".join(
+            t["text"] for seg in script["segments"] for t in seg.get("turns", [])
+        )
+        self.assertIn(hn[0]["comments"][0]["author"], all_lines)
+
 
 if __name__ == "__main__":
     unittest.main()

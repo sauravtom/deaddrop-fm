@@ -183,11 +183,67 @@ def collect_candidates(
                 items = _fetch_rss_beat(cfg.get("url", ""), beat["name"], mock_mode=mock_mode)
             elif kind == "box_inbox":
                 items = box.fetch_inbox_documents(limit=4)
+            elif kind == "hackernews":
+                from app.pipeline import horizon_sources
+
+                items = horizon_sources.fetch_hn_with_comments(
+                    limit=int(cfg.get("limit", 5)),
+                    top_comments=int(cfg.get("top_comments", 3)),
+                    min_score=int(cfg.get("min_score", 20)),
+                    mock_mode=mock_mode,
+                )
+            elif kind == "bluesky":
+                from app.pipeline import horizon_sources
+
+                items = horizon_sources.fetch_bluesky(
+                    handles=cfg.get("handles"),
+                    keywords=cfg.get("keywords"),
+                    limit=int(cfg.get("limit", 5)),
+                    min_likes=int(cfg.get("min_likes", 0)),
+                    mock_mode=mock_mode,
+                )
+            elif kind == "mastodon":
+                from app.pipeline import horizon_sources
+
+                items = horizon_sources.fetch_mastodon(
+                    instance=cfg.get("instance", "mastodon.social"),
+                    hashtag=cfg.get("hashtag"),
+                    account=cfg.get("account"),
+                    limit=int(cfg.get("limit", 5)),
+                    mock_mode=mock_mode,
+                )
+            elif kind == "google_news":
+                from app.pipeline import horizon_sources
+
+                items = horizon_sources.fetch_google_news_rss(
+                    query=cfg.get("query", "AI agents"),
+                    limit=int(cfg.get("limit", 5)),
+                    mock_mode=mock_mode,
+                )
+            elif kind == "gdelt":
+                from app.pipeline import horizon_sources
+
+                items = horizon_sources.fetch_gdelt(
+                    query=cfg.get("query", "artificial intelligence"),
+                    limit=int(cfg.get("limit", 4)),
+                    mock_mode=mock_mode,
+                )
+            elif kind == "reddit":
+                from app.pipeline import horizon_sources
+
+                items = horizon_sources.fetch_reddit(
+                    subreddit=cfg.get("subreddit", "LocalLLaMA"),
+                    limit=int(cfg.get("limit", 4)),
+                    top_comments=int(cfg.get("top_comments", 2)),
+                    mock_mode=mock_mode,
+                )
 
             for item in items:
                 item["beat_id"] = beat["id"]
                 item["beat_name"] = beat["name"]
                 item["beat_priority"] = float(beat["priority"])
+                if cfg.get("profile") and not item.get("profile"):
+                    item["profile"] = cfg["profile"]
                 candidates.append(item)
 
             msg = f"Fetched {len(items)} item(s) from {beat['name']}"
