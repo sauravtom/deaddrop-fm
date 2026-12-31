@@ -5,9 +5,9 @@
     speedIdx: 0,
     speeds: [1, 1.25, 1.5, 2],
     votedSegments: {},
-    selectedTopics: new Set(['ai-agents', 'cloud-microvms', 'databases-sqlite']),
+    selectedTopics: new Set(['hacker-news-daily']),
     customInputs: [],
-    enabledConnectors: new Set(['workos', 'github', 'box', 'pinecone', 'deepgram', 'llm', 'youtube']),
+    enabledConnectors: new Set(['github', 'box', 'pinecone', 'deepgram', 'llm', 'youtube']),
     onbStep: 1,
     forceOnboarding: false,
     recording: false,
@@ -20,13 +20,13 @@
   };
 
   const CONNECTOR_LABELS = {
-    workos: { title: 'WorkOS AuthKit', desc: 'Sign in, passkeys & account sessions (zero API key on disk)' },
-    github: { title: 'GitHub', desc: 'Starred repos, releases & active issues (read-only)' },
-    box: { title: 'Box', desc: 'Reads /DeadDrop/Inbox PDFs; archives MP3s & notes' },
-    pinecone: { title: 'Pinecone', desc: 'Long-term storyline memory & topic taste profile' },
-    deepgram: { title: 'Deepgram', desc: 'Aura-2 co-host voices & Nova-3 voice call-ins' },
-    llm: { title: 'LLM (OpenRouter / Anthropic)', desc: 'Two-host scriptwriter & live Interrupt Host replies' },
-    youtube: { title: 'YouTube Playlist', desc: 'Creates playlist & publishes 1280×720 waveform MP4s' },
+    github: { title: 'GitHub', group: 'source', desc: 'Pull releases, commits & issues from starred or watched repos' },
+    box: { title: 'Box Docs & Archive', group: 'source', desc: 'Pull PDFs/memos from /DeadDrop/Inbox and archive finished MP3s' },
+    youtube: { title: 'YouTube Playlist', group: 'output', desc: 'Automatically create a YouTube playlist & upload every episode MP4' },
+    deepgram: { title: 'Deepgram Voices & Mic', group: 'engine', desc: 'Optional Aura-2 TTS & Nova-3 STT (free neural voices active otherwise)' },
+    llm: { title: 'LLM Scriptwriter', group: 'engine', desc: 'Optional Claude / Anthropic / OpenRouter for custom banter & Q&A' },
+    pinecone: { title: 'Pinecone Memory', group: 'engine', desc: 'Optional vector memory for multi-day storylines & deduplication' },
+    workos: { title: 'WorkOS AuthKit', group: 'auth', desc: 'Optional account sign-in (infrastructure only, not a news connector)' },
   };
 
   const $ = (id) => document.getElementById(id);
@@ -160,25 +160,26 @@
       }
     }
 
-    // WorkOS badge
+    // Account badge
     const workosConn = (state.data.connectors?.connectors || []).find((c) => c.provider === 'workos');
     if (workosConn?.mode === 'gateway') {
-      $('workos-mode-badge').textContent = 'WorkOS AuthKit · Live Gateway';
-      $('workos-note').textContent = 'Redirects through Fly.io WorkOS connector with zero secrets on disk.';
+      $('workos-mode-badge').textContent = 'WorkOS AuthKit · Live SSO';
+      $('workos-note').textContent = 'Redirects through Fly.io WorkOS SSO with zero secrets on disk.';
     } else {
-      $('workos-mode-badge').textContent = 'WorkOS AuthKit · Demo Ready';
+      $('workos-mode-badge').textContent = 'Listener Account · Ready';
     }
 
-    // Step 2: Apple News style topic tiles
+    // Step 2: Apple News style topic tiles (Hacker News Daily on by default)
     const topics = state.data.catalog || [];
     $('topic-grid').innerHTML = topics
       .map((t) => {
         const sel = state.selectedTopics.has(t.id);
+        const defBadge = t.default ? ' <span class="mode-badge mode-gateway" style="margin-left:4px;font-size:10px;">default</span>' : '';
         return `
           <button type="button" class="topic-tile ${sel ? 'selected' : ''}" data-topic="${esc(t.id)}" style="background:${sel ? t.accent : '#ffffff'}">
             <div>
               <div class="tile-swatch" style="background:${esc(t.swatch)}"></div>
-              <div class="tile-title">${esc(t.title)}</div>
+              <div class="tile-title">${esc(t.title)}${defBadge}</div>
             </div>
             <div class="tile-sub">${esc(t.subtitle)}</div>
             <span class="tile-check" aria-hidden="true">✓</span>
@@ -212,29 +213,59 @@
       });
     });
 
-    // Step 3: Connectors toggle rows
-    const conns = state.data.connectors?.connectors || [];
-    $('onb-connectors-list').innerHTML = conns
-      .map((c) => {
-        const meta = CONNECTOR_LABELS[c.provider] || { title: c.provider, desc: c.ping?.detail || '' };
-        const badgeCls =
-          c.mode === 'gateway' ? 'mode-gateway' : c.mode === 'mock' ? 'mode-mock' : 'mode-unconfigured';
-        const badgeTxt = c.mode === 'gateway' ? 'live' : c.mode === 'mock' ? 'demo' : 'setup';
-        const checked = state.enabledConnectors.has(c.provider) ? 'checked' : '';
-        return `
-          <div class="conn-toggle-row">
-            <div class="conn-toggle-meta">
-              <div class="conn-toggle-title">${esc(meta.title)} <span class="mode-badge ${badgeCls}">${badgeTxt}</span></div>
-              <div class="tiny muted">${esc(meta.desc)}</div>
-            </div>
-            <label class="switch" aria-label="Toggle ${esc(meta.title)}">
-              <input type="checkbox" data-conn-toggle="${esc(c.provider)}" ${checked}>
-              <span class="slider"></span>
-            </label>
+    // Step 3: Input & Output Connectors (WorkOS intentionally excluded — auth infra, not a news connector)
+    const connMap = {};
+    (state.data.connectors?.connectors || []).forEach((c) => { connMap[c.provider] = c; });
+
+    const renderToggleRow = (provider) => {
+      const c = connMap[provider] || { provider, mode: 'unconfigured', ping: {} };
+      const meta = CONNECTOR_LABELS[provider] || { title: provider, desc: c.ping?.detail || '' };
+      const isFallbackOk = c.mode === 'unconfigured' && c.ping?.mode === 'fallback_tts';
+      const badgeCls =
+        c.mode === 'gateway' || isFallbackOk ? 'mode-gateway' : c.mode === 'mock' ? 'mode-mock' : 'mode-unconfigured';
+      const badgeTxt = c.mode === 'gateway' ? 'live' : isFallbackOk ? 'neural ready' : c.mode === 'mock' ? 'demo' : 'optional';
+      const checked = state.enabledConnectors.has(provider) ? 'checked' : '';
+      return `
+        <div class="conn-toggle-row">
+          <div class="conn-toggle-meta">
+            <div class="conn-toggle-title">${esc(meta.title)} <span class="mode-badge ${badgeCls}">${badgeTxt}</span></div>
+            <div class="tiny muted">${esc(meta.desc)}</div>
           </div>
-        `;
-      })
-      .join('');
+          <label class="switch" aria-label="Toggle ${esc(meta.title)}">
+            <input type="checkbox" data-conn-toggle="${esc(provider)}" ${checked}>
+            <span class="slider"></span>
+          </label>
+        </div>
+      `;
+    };
+
+    const builtinRow = (title, desc) => `
+      <div class="conn-toggle-row">
+        <div class="conn-toggle-meta">
+          <div class="conn-toggle-title">${esc(title)} <span class="mode-badge mode-gateway">built-in · on</span></div>
+          <div class="tiny muted">${esc(desc)}</div>
+        </div>
+        <span class="mono tiny status-good">Active</span>
+      </div>
+    `;
+
+    $('onb-connectors-list').innerHTML = `
+      <div class="conn-group-title">Source Connectors · Pull News From</div>
+      ${builtinRow('Hacker News Front Page', 'Top stories, article excerpts & top community comments (zero API key)')}
+      ${renderToggleRow('github')}
+      ${renderToggleRow('box')}
+      <div class="conn-group-title" style="margin-top:16px;">Output Connectors · Publish Podcast To</div>
+      ${builtinRow('Podcast RSS Feed', 'Auto-generated feed for Apple Podcasts, Pocket Casts, Overcast & Spotify for Creators')}
+      ${renderToggleRow('youtube')}
+      <details class="studio-engines-details">
+        <summary class="mono tiny muted">Advanced: Studio Engines (Voice, AI &amp; Memory)</summary>
+        <div style="margin-top:8px;">
+          ${renderToggleRow('deepgram')}
+          ${renderToggleRow('llm')}
+          ${renderToggleRow('pinecone')}
+        </div>
+      </details>
+    `;
 
     $('onb-connectors-list').querySelectorAll('[data-conn-toggle]').forEach((inp) => {
       inp.addEventListener('change', () => {
@@ -371,6 +402,9 @@
                   : 'Video Playlist URL (Local Preview)';
               const tok = encodeURIComponent(state.data?.feed_token || '');
               $('reveal-video').src = `/episodes/${encodeURIComponent(msg.episode_id)}/video.mp4?token=${tok}`;
+              if ($('launch-proof-line') && msg.engines) {
+                $('launch-proof-line').textContent = `✓ Audio: ${msg.engines.tts} · Script: ${msg.engines.llm} · 0 keys in env`;
+              }
               state.activeEpisodeId = msg.episode_id;
               toast('Episode 1 is live!');
             } else {

@@ -67,7 +67,7 @@ def generate_episode(
     run_id: str | None = None,
     base_url: str | None = None,
     render_video: bool = True,
-    max_stories: int = 3,
+    max_stories: int | None = None,
     user_id: str | None = None,
     publish_youtube: bool = True,
 ) -> dict[str, Any]:
@@ -76,6 +76,12 @@ def generate_episode(
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H%M")
     episode_id = episode_id or f"ep-{stamp}-{uuid.uuid4().hex[:4]}"
     settings = db.get_settings()
+    if max_stories is None:
+        try:
+            target_min = int(settings.get("target_minutes", "7") or "7")
+        except ValueError:
+            target_min = 7
+        max_stories = 6 if target_min <= 5 else (10 if target_min >= 9 else 8)
     token = settings.get("feed_token", "")
     public_url = get_public_base_url(base_url or "http://localhost:8080")
     ep_dir = EPISODES_DIR / episode_id

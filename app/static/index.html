@@ -72,15 +72,15 @@
             </div>
           </div>
           <p class="tiny muted" style="margin-top:10px;">
-            Hosted on Fly.io Sprites with connectors for WorkOS, GitHub, Box, Pinecone, Deepgram &amp; YouTube.
+            Starts with a daily Hacker News roundup &amp; RSS feed—optionally connect GitHub, Box, or YouTube to pull more sources and auto-publish playlists.
           </p>
         </div>
 
         <div class="auth-card">
-          <div class="workos-badge" id="workos-mode-badge">WorkOS AuthKit · Ready</div>
+          <div class="workos-badge" id="workos-mode-badge">Listener Account · Ready</div>
           <h2>Create your station</h2>
           <p class="muted tiny" style="margin:0 0 18px;">
-            Sign in with WorkOS to claim your private RSS feed token and YouTube playlist.
+            Create a profile to claim your private RSS feed link and playlist.
           </p>
           <form id="workos-form">
             <div class="form-row">
@@ -92,11 +92,11 @@
               <input id="onb-email" type="email" required placeholder="you@domain.com" autocomplete="email">
             </div>
             <button id="btn-workos-submit" type="submit" class="btn btn-primary btn-lg full-width" style="margin-top:6px;">
-              Continue with WorkOS →
+              Continue →
             </button>
           </form>
           <p class="tiny muted" style="margin:14px 0 0;text-align:center;" id="workos-note">
-            Demo mode creates an instant local session mirroring WorkOS AuthKit when no live WorkOS connector is attached.
+            Optional WorkOS AuthKit SSO activates automatically when configured on the Sprite.
           </p>
         </div>
       </div>
@@ -105,9 +105,9 @@
     <!-- STEP 2: Apple News-style Topic Picker -->
     <div id="onb-step-2" class="view-panel hidden">
       <div class="topic-header">
-        <div class="news-kicker">Step 2 of 3 · Personalize</div>
-        <h2>Choose what you follow.</h2>
-        <p class="muted">Tap any channels to build your daily show—just like Apple News. You can add custom topics, RSS URLs, or GitHub repos below.</p>
+        <div class="news-kicker">Step 2 of 3 · News Sources</div>
+        <h2>Hacker News is on by default. Add more if you like.</h2>
+        <p class="muted">Every episode starts as a full 5–10 minute Hacker News roundup with real article excerpts and top comments. Tap extra channels or add custom RSS URLs and GitHub repos below.</p>
       </div>
 
       <div id="topic-grid" class="topic-grid"></div>
@@ -115,7 +115,7 @@
       <div class="custom-topic-bar">
         <label for="custom-topic-input">Add a custom topic, RSS feed URL, or GitHub repo (<code>owner/repo</code>)</label>
         <div class="copy-row">
-          <input id="custom-topic-input" type="text" placeholder="e.g., superfly/sprites-docs  or  https://hnrss.org/frontpage  or  local-first apps">
+          <input id="custom-topic-input" type="text" placeholder="e.g., superfly/sprites-docs  or  https://simonwillison.net/atom/everything/  or  local-first apps">
           <button id="btn-add-custom" class="btn btn-secondary btn-sm" type="button">Add</button>
         </div>
         <div id="custom-chips" class="chip-row"></div>
@@ -123,17 +123,17 @@
 
       <div class="onb-nav onb-nav-wide">
         <button id="btn-back-1" class="btn btn-ghost" type="button">← Back</button>
-        <span class="mono tiny muted" id="topic-count-label">0 selected</span>
-        <button id="btn-to-step-3" class="btn btn-ink btn-lg" type="button">Next: Connect Services →</button>
+        <span class="mono tiny muted" id="topic-count-label">1 selected</span>
+        <button id="btn-to-step-3" class="btn btn-ink btn-lg" type="button">Next: Sources &amp; Outputs →</button>
       </div>
     </div>
 
-    <!-- STEP 3: Zero-Key Sprites Connectors -->
+    <!-- STEP 3: Source & Output Connectors -->
     <div id="onb-step-3" class="view-panel hidden">
       <div class="topic-header">
-        <div class="news-kicker">Step 3 of 3 · Zero-Key Gateways</div>
-        <h2>Connect your sources.</h2>
-        <p class="muted">Toggle which Sprites connectors power your podcast. API keys stay inside Fly.io's control plane—never inside this VM.</p>
+        <div class="news-kicker">Step 3 of 3 · Input &amp; Output Connectors</div>
+        <h2>Where we pull news from, and where we publish.</h2>
+        <p class="muted">Keep it zero-config with Hacker News + RSS + web playlist, or toggle optional connectors to pull from GitHub/Box and auto-publish to a real YouTube playlist.</p>
       </div>
 
       <div class="conn-onb-card">
@@ -146,9 +146,9 @@
           <div>
             <label for="onb-length">Episode Length</label>
             <select id="onb-length">
-              <option value="3">3 minutes (Quick hit)</option>
-              <option value="4" selected>4 minutes (Standard)</option>
-              <option value="7">7 minutes (Deep dive)</option>
+              <option value="5">5 minutes (Quick roundup · 6 stories)</option>
+              <option value="7" selected>7 minutes (Standard · 8 stories)</option>
+              <option value="10">10 minutes (Full deep dive · 10 stories)</option>
             </select>
           </div>
         </div>
@@ -166,19 +166,19 @@
         <div id="launch-progress">
           <div class="news-kicker">Producing Episode 1…</div>
           <h2 class="display-title" style="font-size:34px;">Warming up Maya &amp; Devon.</h2>
-          <p class="muted" style="margin-bottom:18px;">Holding a Sprites keep-awake lease while we pull your Beats, write the script, master the audio, and render your waveform video.</p>
+          <p class="muted" style="margin-bottom:18px;">Fetching top Hacker News stories, article excerpts, and community comments, voicing the full 5–10 minute show, and rendering your playlist video.</p>
           <div id="onb-run-console" class="run-console"></div>
         </div>
 
         <div id="launch-done" class="hidden">
           <div class="news-kicker status-good">Episode 1 is Live</div>
           <h2 class="display-title" style="font-size:38px;">Your personal podcast is ready.</h2>
-          <p class="muted">Play Episode 1 right here, subscribe in any podcast app via RSS, or open your YouTube playlist.</p>
+          <p class="muted">Play Episode 1 right here, subscribe in any podcast app via RSS, or open your video playlist.</p>
 
           <div class="output-grid">
             <div class="output-box">
-              <h3 id="reveal-pl-label">YouTube Playlist URL</h3>
-              <p class="tiny muted" style="margin:0;">Every new episode renders as a 1280×720 waveform video and appends automatically.</p>
+              <h3 id="reveal-pl-label">Video Playlist URL</h3>
+              <p class="tiny muted" style="margin:0;">Every new episode renders as a 1280×720 waveform video. Attach YouTube connector to sync directly to youtube.com.</p>
               <div class="url-copy-bar">
                 <input id="reveal-pl-url" type="text" readonly class="mono">
                 <button id="btn-copy-reveal-pl" class="btn btn-secondary btn-sm" type="button">Copy</button>
@@ -200,7 +200,7 @@
           <video id="reveal-video" class="video-preview" controls preload="metadata"></video>
 
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:22px;flex-wrap:wrap;gap:12px;">
-            <span class="mono tiny status-good">✓ Archived to Box · Embedded in Pinecone · 0 keys on disk</span>
+            <span class="mono tiny status-good" id="launch-proof-line">✓ Spoken neural audio ready · 0 API keys in env</span>
             <button id="btn-enter-studio" class="btn btn-ink btn-lg" type="button">Open Full Studio →</button>
           </div>
         </div>

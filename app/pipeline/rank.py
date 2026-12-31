@@ -11,7 +11,7 @@ from app.connectors import pinecone
 def select_stories(
     candidates: list[dict[str, Any]],
     *,
-    max_stories: int = 4,
+    max_stories: int = 8,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Rank candidates using topic weights + pending feedback + storyline continuity.
 
@@ -39,6 +39,9 @@ def select_stories(
         seen_titles.add(title_key)
 
         score = float(item.get("beat_priority", 1.0))
+        # Subtle HN popularity tie-breaker so major front-page stories lead the roundup
+        if item.get("source") == "hackernews" and item.get("score"):
+            score += min(0.55, float(item["score"]) / 1000.0)
         tags = [t.lower() for t in item.get("tags", [])]
         hay = f"{title_key} {item.get('summary', '').lower()}"
 
@@ -92,5 +95,5 @@ def select_stories(
     # Apply Horizon-inspired editorial profiles & balanced digest quotas
     from app.pipeline.profiles import apply_balanced_quotas
 
-    selected = apply_balanced_quotas(scored, max_stories=max_stories, per_source_cap=2)
+    selected = apply_balanced_quotas(scored, max_stories=max_stories, per_source_cap=4)
     return selected, pending_fb

@@ -126,22 +126,38 @@ def _infer_tags(text: str, extra: list[str] | None = None) -> list[str]:
     return found[:5] or ["tech-news"]
 
 
-def extract_article_excerpt(url: str, max_chars: int = 850) -> str:
+def _is_mostly_english(text: str) -> bool:
+    """Keep English-language stories for English podcast hosts unless none exist."""
+    alpha = [ch for ch in (text or "") if ch.isalpha()]
+    if len(alpha) < 8:
+        return True
+    latin = sum(1 for ch in alpha if "a" <= ch.lower() <= "z")
+    return (latin / len(alpha)) >= 0.78
+
+
+_BOILERPLATE_RE = re.compile(
+    r"(accept cookies|privacy policy|all rights reserved|sign up for our newsletter|"
+    r"subscribe to read|enable javascript|terms of service|skip to content)",
+    re.I,
+)
+
+
+def extract_article_excerpt(url: str, max_chars: int = 1800) -> str:
     """Lightweight stdlib HTML readability excerpt fallback when RSS lacks body text."""
     if not url or not url.startswith(("http://", "https://")):
         return ""
-    if any(skip in url.lower() for skip in ("youtube.com", "x.com", "twitter.com", "github.com")):
+    if any(skip in url.lower() for skip in ("youtube.com", "x.com", "twitter.com")):
         return ""
     try:
         resp = fetch_with_retry_after(url, timeout=8.0, accept="text/html")
         ctype = resp.headers.get("content-type", "")
         if "html" not in ctype.lower():
             return ""
-        cleaned = _NOISE_BLOCK_RE.sub(" ", resp.text()[:120_000])
+        cleaned = _NOISE_BLOCK_RE.sub(" ", resp.text()[:180_000])
         paras = []
         for match in _P_RE.finditer(cleaned):
             txt = _strip_html(match.group(1))
-            if len(txt) >= 55:
+            if len(txt) >= 65 and not _BOILERPLATE_RE.search(txt):
                 paras.append(txt)
             if sum(len(p) for p in paras) >= max_chars:
                 break
@@ -151,12 +167,12 @@ def extract_article_excerpt(url: str, max_chars: int = 850) -> str:
 
 
 def fetch_hn_with_comments(
-    limit: int = 6,
+    limit: int = 10,
     top_comments: int = 3,
-    min_score: int = 20,
+    min_score: int = 25,
     mock_mode: bool = False,
 ) -> list[dict[str, Any]]:
-    """Fetch Hacker News top stories plus top N comments via the official Firebase API."""
+    """Fetch Hacker News top stories plus top N comments and article excerpts via Firebase API."""
     if mock_mode:
         return _mock_hn_items()[:limit]
 
@@ -174,47 +190,52 @@ def fetch_hn_with_comments(
             if score < min_score:
                 return None
             title = (item.get("title") or "").strip()
-            if not title:
+            if not title or not _is_mostly_english(title):
                 return None
             url = item.get("url") or f"https://news.ycombinator.com/item?id={sid}"
+            domain = urllib.parse.urlparse(url).netloc.removeprefix("www.")
+            descendants = int(item.get("descendants") or 0)
             summary = _strip_html(item.get("text") or "")
             comments: list[dict[str, Any]] = []
-            for kid in (item.get("kids") or [])[: top_comments * 2]:
+            for kid in (item.get("kids") or [])[: top_comments * 3]:
                 if len(comments) >= top_comments:
                     break
                 try:
                     c = fetch_with_retry_after(f"{base}/item/{kid}.json", timeout=6.0).json()
                     if isinstance(c, dict) and not c.get("deleted") and not c.get("dead"):
-                        c_txt = _strip_html(c.get("text") or "")[:360]
-                        if c_txt:
+                        c_txt = _strip_html(c.get("text") or "")[:450]
+                        if c_txt and len(c_txt) >= 35 and _is_mostly_english(c_txt):
                             comments.append(
                                 {"author": c.get("by") or "anon", "text": c_txt, "source_type": "hackernews"}
                             )
                 except Exception:
                     continue
             if not summary and url.startswith("http") and "news.ycombinator.com" not in url:
-                summary = extract_article_excerpt(url, max_chars=500)
+                summary = extract_article_excerpt(url, max_chars=1800)
             if not summary:
-                summary = f"Trending on Hacker News with {score} points and {item.get('descendants', 0)} comments."
+                summary = f"Trending on Hacker News with {score} points and {descendants} comments."
             return {
                 "source": "hackernews",
                 "source_name": "Hacker News",
                 "title": title,
-                "summary": summary[:650],
+                "summary": summary[:1800],
                 "comments": comments,
                 "score": score,
+                "descendants": descendants,
+                "domain": domain,
                 "url": url,
                 "discussion_url": f"https://news.ycombinator.com/item?id={sid}",
                 "published_at": str(item.get("time") or ""),
                 "tags": _infer_tags(f"{title} {summary}", extra=["hackernews"]),
                 "profile": "tech-news",
+                "lang": "en",
             }
         except Exception:
             return None
 
     out: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for res in pool.map(_load_story, ids[: min(limit * 3, 24)]):
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for res in pool.map(_load_story, ids[: min(limit * 3, 40)]):
             if res:
                 out.append(res)
             if len(out) >= limit:
@@ -288,8 +309,11 @@ def _append_bsky_post(
     if likes < min_likes:
         return
     record = post.get("record") or {}
+    langs = record.get("langs") or []
+    if langs and not any(str(l).lower().startswith("en") for l in langs):
+        return
     text = (record.get("text") or "").strip()
-    if len(text) < 25:
+    if len(text) < 25 or not _is_mostly_english(text):
         return
     seen.add(uri)
     author = (post.get("author") or {}).get("handle") or "bsky"
@@ -306,6 +330,7 @@ def _append_bsky_post(
             "score": likes,
             "tags": _infer_tags(text, extra=["bluesky"]),
             "profile": "ai-creator",
+            "lang": "en",
         }
     )
 
@@ -347,7 +372,10 @@ def fetch_mastodon(
                 statuses = data
 
     out: list[dict[str, Any]] = []
-    for st in statuses[:limit]:
+    for st in statuses[: limit * 2]:
+        lang = str(st.get("language") or "").lower()
+        if lang and not lang.startswith("en"):
+            continue
         content = _strip_html(st.get("content") or "")
         cw = (st.get("spoiler_text") or "").strip()
         card = st.get("card") or {}
@@ -355,7 +383,7 @@ def fetch_mastodon(
             content = f"{content} — Link: {card['title']} ({card.get('description', '')[:160]})".strip()
         if cw:
             content = f"[{cw}] {content}".strip()
-        if len(content) < 20:
+        if len(content) < 20 or not _is_mostly_english(content):
             continue
         acct = (st.get("account") or {}).get("acct") or host
         out.append(
@@ -369,8 +397,11 @@ def fetch_mastodon(
                 "score": int(st.get("favourites_count") or 0) + int(st.get("reblogs_count") or 0),
                 "tags": _infer_tags(content, extra=["mastodon"]),
                 "profile": "tech-news",
+                "lang": "en",
             }
         )
+        if len(out) >= limit:
+            break
     return out
 
 

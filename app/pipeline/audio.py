@@ -183,7 +183,7 @@ def synthesize_episode_audio(
         audio_bytes, eng = deepgram.synthesize_speech(text, model=model, speaker_slot=slot)
         return (s_i, t_i), audio_bytes, eng
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         for key, raw, eng in pool.map(_run_tts, tasks):
             turn_audio[key] = raw
             engines_seen.add(eng)
@@ -249,7 +249,7 @@ def synthesize_episode_audio(
             [
                 "ffmpeg", "-y", "-loglevel", "error",
                 "-f", "concat", "-safe", "0", "-i", str(list_file),
-                "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                "-af", "loudnorm=I=-15:TP=-1.0:LRA=9",
                 "-acodec", "libmp3lame", "-ab", "128k", "-ar", "44100", "-ac", "1",
                 "-metadata", f"title={script.get('title', 'DeadDrop FM')}",
                 "-metadata", f"artist={settings.get('show_author', 'Maya & Devon')}",
@@ -257,7 +257,7 @@ def synthesize_episode_audio(
                 str(final_mp3),
             ],
             check=True,
-            timeout=90,
+            timeout=180,
         )
 
     duration_sec = round(probe_duration_ms(final_mp3) / 1000.0, 2)

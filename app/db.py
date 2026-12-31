@@ -130,7 +130,7 @@ DEFAULT_SETTINGS = {
     "show_name": "DeadDrop FM",
     "show_tagline": "Personal morning intelligence, zero keys on disk.",
     "show_author": "Maya & Devon · DeadDrop FM",
-    "target_minutes": "4",
+    "target_minutes": "7",
     "host_tone": "Sharp, witty tech duo",
     "host_a_name": "Maya",
     "host_a_voice": "aura-2-thalia-en",

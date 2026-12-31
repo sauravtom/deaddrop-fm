@@ -454,14 +454,16 @@ def _beats_from_onboarding(selected_topics: list[str], custom_inputs: list[str])
                     }
                 )
 
-    if not beats:
-        beats.append(
+    has_hn = any(b.get("kind") == "hackernews" for b in beats)
+    if not has_hn:
+        beats.insert(
+            0,
             {
-                "kind": "rss",
-                "name": "Hacker News Frontpage",
-                "config": {"url": "https://hnrss.org/frontpage?count=12"},
-                "priority": 1.0,
-            }
+                "kind": "hackernews",
+                "name": "Hacker News Front Page",
+                "config": {"limit": 12, "top_comments": 3, "min_score": 25, "profile": "tech-news"},
+                "priority": 1.35,
+            },
         )
     return beats
 
@@ -629,8 +631,8 @@ def api_onboarding_complete(payload: OnboardingPayload, request: Request) -> dic
 
     updated_user = db.update_user_preferences(
         user["id"],
-        selected_topics=payload.selected_topics,
-        enabled_connectors=payload.enabled_connectors or ["github", "box", "pinecone", "deepgram", "llm", "youtube", "workos"],
+        selected_topics=payload.selected_topics or ["hacker-news-daily"],
+        enabled_connectors=payload.enabled_connectors or ["github", "box", "pinecone", "deepgram", "llm", "youtube"],
         onboarding_done=True,
     )
 
@@ -646,7 +648,6 @@ def api_onboarding_complete(payload: OnboardingPayload, request: Request) -> dic
                 run_id=run_id,
                 base_url=base,
                 render_video=True,
-                max_stories=3,
                 user_id=user["id"],
                 publish_youtube=publish_yt,
             )

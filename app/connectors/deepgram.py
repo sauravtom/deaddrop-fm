@@ -15,12 +15,40 @@ from typing import Any
 from app.connectors.base import ConnectorError, get_connector, http_request
 
 
+def _edge_voice_for_slot(speaker_slot: str) -> str:
+    return "en-US-AndrewNeural" if speaker_slot == "b" else "en-US-AvaNeural"
+
+
+def _synthesize_edge_tts_mp3(text: str, speaker_slot: str = "a") -> bytes:
+    """Zero-key neural speech synthesis via Microsoft Edge TTS for crisp spoken audio."""
+    import asyncio
+    import edge_tts
+
+    voice = _edge_voice_for_slot(speaker_slot)
+    clean_text = " ".join((text or "").split())
+    if not clean_text:
+        clean_text = "."
+
+    async def _run() -> bytes:
+        comm = edge_tts.Communicate(clean_text, voice=voice, rate="+4%")
+        chunks: list[bytes] = []
+        async for msg in comm.stream():
+            if msg.get("type") == "audio":
+                chunks.append(msg["data"])
+        return b"".join(chunks)
+
+    audio_bytes = asyncio.run(_run())
+    if not audio_bytes:
+        raise RuntimeError("edge-tts returned empty audio stream")
+    return audio_bytes
+
+
 def synthesize_speech(
     text: str,
     model: str = "aura-2-thalia-en",
     speaker_slot: str = "a",
 ) -> tuple[bytes, str]:
-    """Return (mp3_bytes, engine_label). Uses Deepgram Aura-2 via Sprites connector when live."""
+    """Return (mp3_bytes, engine_label). Priority: Deepgram Aura-2 -> edge-tts neural -> offline cadence."""
     info = get_connector("deepgram")
     if info.mode == "gateway" and info.gateway_base_url:
         q = urllib.parse.urlencode({"model": model, "encoding": "mp3"})
@@ -32,7 +60,15 @@ def synthesize_speech(
         )
         return resp.body, f"deepgram:{model}"
 
-    # Offline demo audio: warm analog syllable-paced broadcast cadence (distinct pitch per host)
+    if info.mode != "mock":
+        voice = _edge_voice_for_slot(speaker_slot)
+        for _attempt in range(2):
+            try:
+                return _synthesize_edge_tts_mp3(text, speaker_slot=speaker_slot), f"edge-tts:{voice}"
+            except Exception:
+                continue
+
+    # Offline mock mode (unit tests or no outbound network): analog syllable-paced cue
     return _synthesize_demo_cadence_mp3(text, speaker_slot=speaker_slot), "offline-demo-synth"
 
 
@@ -133,7 +169,11 @@ def ping() -> dict[str, Any]:
             "detail": "Offline demo synth active (attach Deepgram connector for Aura-2 + Nova-3)",
         }
     if info.mode != "gateway" or not info.gateway_base_url:
-        return {"ok": False, "mode": info.mode, "detail": info.note}
+        return {
+            "ok": True,
+            "mode": "fallback_tts",
+            "detail": "Free neural voices active (edge-tts Ava & Andrew · attach Deepgram connector for Aura-2 + Nova-3 STT)",
+        }
     return {
         "ok": True,
         "mode": "gateway",

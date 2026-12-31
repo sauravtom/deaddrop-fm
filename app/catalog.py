@@ -8,6 +8,18 @@ from typing import Any
 # and concrete Beat definitions created automatically during onboarding.
 TOPIC_CATALOG: list[dict[str, Any]] = [
     {
+        "id": "hacker-news-daily",
+        "title": "Hacker News Daily",
+        "subtitle": "Top front-page stories & comments · Default",
+        "swatch": "#ff6600",
+        "accent": "#fff4ec",
+        "tags": ["hackernews", "tech-news"],
+        "default": True,
+        "beats": [
+            {"kind": "hackernews", "name": "Hacker News Front Page", "config": {"limit": 12, "top_comments": 3, "min_score": 25, "profile": "tech-news"}, "priority": 1.35},
+        ],
+    },
+    {
         "id": "ai-agents",
         "title": "AI & Agents",
         "subtitle": "Models, sandboxes & agent tooling",
@@ -15,7 +27,6 @@ TOPIC_CATALOG: list[dict[str, Any]] = [
         "accent": "#fff0f2",
         "tags": ["agents", "llm", "ai"],
         "beats": [
-            {"kind": "hackernews", "name": "HN AI + Top Comments", "config": {"limit": 5, "top_comments": 3, "min_score": 40, "profile": "tech-news"}, "priority": 1.25},
             {"kind": "bluesky", "name": "Bluesky AI Builders", "config": {"handles": ["simonwillison.net", "bsky.app"], "keywords": ["AI agents"], "limit": 4, "profile": "ai-creator"}, "priority": 1.15},
             {"kind": "topic_query", "name": "AI & Agents", "config": {"keywords": ["agent", "llm", "sandbox", "mcp"]}, "priority": 1.2},
         ],
