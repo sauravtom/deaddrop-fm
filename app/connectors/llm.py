@@ -22,10 +22,14 @@ def complete_text(
         raise ConnectorError("LLM connector not configured (caller should use structured fallback).")
 
     gw = info.gateway_base_url
-    provider = get_llm_provider()
-    model = get_llm_model()
+    provider = (info.upstream_provider or get_llm_provider()).lower()
+    is_anthropic = provider in ("anthropic", "claude") or "anthropic" in gw.lower()
+    default_model = "claude-sonnet-4-5" if is_anthropic else ("gpt-4o-mini" if provider == "openai" else get_llm_model())
+    model = get_llm_model() if not (is_anthropic and "/" in get_llm_model()) else default_model
+    if provider == "openai" and "/" in model:
+        model = default_model
 
-    if provider == "anthropic" or "anthropic" in gw.lower():
+    if is_anthropic:
         resp = http_request(
             "POST",
             f"{gw}/v1/messages",
@@ -41,7 +45,7 @@ def complete_text(
         ).json()
         blocks = resp.get("content") or []
         text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-        return text, f"anthropic:{model}"
+        return text, f"{provider}:{model}"
 
     resp = http_request(
         "POST",
@@ -59,7 +63,7 @@ def complete_text(
     ).json()
     choices = resp.get("choices") or []
     text = (choices[0].get("message", {}).get("content") or "") if choices else ""
-    return text, f"openrouter:{model}"
+    return text, f"{provider}:{model}"
 
 
 def extract_json_object(raw: str) -> dict[str, Any]:

@@ -22,7 +22,7 @@ echo "==> Discovering granted Sprites connectors (no raw API keys needed)"
 if command -v sprite-env >/dev/null 2>&1; then
   for p in workos github box pinecone deepgram openrouter anthropic youtube; do
     echo "  - ${p}:"
-    sprite-env connectors find "${p}" --json 2>/dev/null | head -c 180 || true
+    sprite-env connectors find "${p}" 2>/dev/null | head -c 180 || true
     echo ""
   done
 fi

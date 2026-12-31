@@ -41,6 +41,7 @@ class ConnectorInfo:
     source: str = "none"  # "sprite-env" | "env-gateway" | "mock" | "none"
     note: str = ""
     allowed_paths: list[str] = field(default_factory=list)
+    upstream_provider: str = ""
 
 
 def ensure_dirs() -> None:
@@ -100,17 +101,39 @@ def get_workos_client_id() -> str:
     return os.getenv("DEADDROP_WORKOS_CLIENT_ID", "").strip()
 
 
-def _probe_sprite_env(provider: str) -> str | None:
-    """Ask Sprites 2.0 sprite-env for a connector gateway URL without holding any key."""
+_EXPECTED_CONNECTOR_HINTS: dict[str, tuple[str, ...]] = {
+    "workos": ("workos",),
+    "github": ("github",),
+    "box": ("box.com", "box"),
+    "pinecone": ("pinecone",),
+    "deepgram": ("deepgram",),
+    "llm": ("openrouter", "anthropic", "claude", "openai"),
+    "youtube": ("googleapis.com", "youtube"),
+}
+
+
+def _connector_matches_provider(provider: str, entry: dict[str, Any]) -> bool:
+    hints = _EXPECTED_CONNECTOR_HINTS.get(provider, (provider,))
+    haystack = " ".join(
+        str(entry.get(k) or "") for k in ("provider", "display_name", "upstream_host")
+    ).lower()
+    if provider == "youtube" and "dataxapi" in haystack:
+        return False
+    return any(h in haystack for h in hints)
+
+
+def _probe_sprite_env(provider: str) -> tuple[str, str] | None:
+    """Ask Sprites 2.0 sprite-env for (gateway_base_url, upstream_provider) without holding any key."""
     if not shutil.which("sprite-env"):
         return None
     query_names = [provider]
     if provider == "llm":
-        query_names = [get_llm_provider(), "openrouter", "anthropic"]
-    for name in query_names:
+        explicit = os.getenv("DEADDROP_LLM_PROVIDER", "").strip().lower()
+        query_names = ([explicit] if explicit else []) + ["anthropic", "claude", "openrouter", "openai"]
+    for name in dict.fromkeys(query_names):
         try:
             proc = subprocess.run(
-                ["sprite-env", "connectors", "find", name, "--json"],
+                ["sprite-env", "connectors", "find", name],
                 capture_output=True,
                 text=True,
                 timeout=4,
@@ -119,13 +142,17 @@ def _probe_sprite_env(provider: str) -> str | None:
             if proc.returncode != 0 or not proc.stdout.strip():
                 continue
             payload = json.loads(proc.stdout)
+            match_state = str(payload.get("match") or "").lower()
             match = payload.get("connector") or {}
-            gw = match.get("gateway_base_url")
-            if gw:
-                return str(gw).rstrip("/")
-            for item in payload.get("connections", []):
-                if item.get("gateway_base_url"):
-                    return str(item["gateway_base_url"]).rstrip("/")
+            if match_state == "connected" and _connector_matches_provider(provider, match):
+                gw = match.get("gateway_base_url")
+                if gw:
+                    up = str(match.get("provider") or name).lower()
+                    return str(gw).rstrip("/"), up
+            for item in payload.get("connections") or []:
+                if _connector_matches_provider(provider, item) and item.get("gateway_base_url"):
+                    up = str(item.get("provider") or name).lower()
+                    return str(item["gateway_base_url"]).rstrip("/"), up
         except (subprocess.SubprocessError, json.JSONDecodeError, OSError):
             continue
     return None
@@ -172,15 +199,17 @@ def discover_connectors() -> dict[str, ConnectorInfo]:
     mock_mode = get_mock_mode()
     result: dict[str, ConnectorInfo] = {}
     for provider in CONNECTOR_PROVIDERS:
-        gw = _probe_sprite_env(provider)
-        if gw:
+        found = _probe_sprite_env(provider)
+        if found:
+            gw, upstream_provider = found
             result[provider] = ConnectorInfo(
                 provider=provider,
                 mode="gateway",
                 gateway_base_url=gw,
                 source="sprite-env",
-                note="Live Sprites 2.0 gateway (key injected in control plane)",
+                note=f"Live Sprites 2.0 gateway ({upstream_provider}; key injected in control plane)",
                 allowed_paths=_ALLOWED_POLICIES[provider],
+                upstream_provider=upstream_provider,
             )
             continue
         env_gw = os.getenv(f"DEADDROP_GW_{provider.upper()}", "").strip().rstrip("/")
@@ -192,6 +221,7 @@ def discover_connectors() -> dict[str, ConnectorInfo]:
                 source="env-gateway",
                 note="Configured Sprites gateway URL (zero raw key on disk)",
                 allowed_paths=_ALLOWED_POLICIES[provider],
+                upstream_provider=get_llm_provider() if provider == "llm" else provider,
             )
             continue
         if mock_mode:
