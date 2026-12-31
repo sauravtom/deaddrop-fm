@@ -194,8 +194,24 @@ _ALLOWED_POLICIES: dict[str, list[str]] = {
 }
 
 
+_CONN_CACHE: tuple[float, dict[str, ConnectorInfo]] | None = None
+_CONN_CACHE_TTL_SEC = 10.0
+
+
+def invalidate_connector_cache() -> None:
+    global _CONN_CACHE
+    _CONN_CACHE = None
+
+
 def discover_connectors() -> dict[str, ConnectorInfo]:
-    """Discover gateway URLs via sprite-env (Sprites 2) or DEADDROP_GW_* (Sprites 1)."""
+    """Discover gateway URLs via sprite-env (Sprites 2) or DEADDROP_GW_* (Sprites 1), cached 10s."""
+    import time
+
+    global _CONN_CACHE
+    now = time.monotonic()
+    if _CONN_CACHE is not None and (now - _CONN_CACHE[0]) < _CONN_CACHE_TTL_SEC:
+        return _CONN_CACHE[1]
+
     mock_mode = get_mock_mode()
     result: dict[str, ConnectorInfo] = {}
     for provider in CONNECTOR_PROVIDERS:
@@ -242,6 +258,7 @@ def discover_connectors() -> dict[str, ConnectorInfo]:
                 note="Connector not yet granted to this Sprite",
                 allowed_paths=_ALLOWED_POLICIES[provider],
             )
+    _CONN_CACHE = (now, result)
     return result
 
 

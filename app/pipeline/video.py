@@ -88,7 +88,7 @@ def render_waveform_mp4(
                 "[1:a]showwaves=s=1128x110:mode=cline:colors=0xe09f4e|0xc87d4b:rate=15[wave];"
                 "[0:v][wave]overlay=76:532:shortest=1[v]",
                 "-map", "[v]", "-map", "1:a",
-                "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+                "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-crf", "28", "-maxrate", "1200k", "-bufsize", "2400k", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "128k", "-shortest",
                 str(out_mp4),
             ],
